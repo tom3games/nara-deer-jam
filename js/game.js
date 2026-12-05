@@ -2,7 +2,8 @@
 import * as THREE from 'three'
 import { GLTFLoader } from '../lib/loaders/GLTFLoader.js'
 import { clone as skClone } from '../lib/utils/SkeletonUtils.js'
-import { loadDeer, Herd } from './deer.js'
+import { loadDeer, Herd } from './deer.js?v=2'
+import { mergeGeometries } from '../lib/utils/BufferGeometryUtils.js'
 window.__jsUp = true
 const $ = s => document.querySelector(s)
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
@@ -23,12 +24,12 @@ function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1
 const L = {
   ja: { sub: '奈良公園', name: '鹿渋滞を<br>解消しろ', k1: 'タップ', v1: 'せんべいを投げる。鹿が集まる', k2: 'スワイプ', v2: '追い払う。走った鹿にほかの鹿がつられる', k3: '目的', v3: '観光バスが通る道を空ける。5台中3台を通せばクリア', start: '業務開始', credit: '鹿・人の3D: Quaternius（CC0）。音: Wikimedia Commons ほか（CC0・PD）。奈良の鹿は国の天然記念物。鹿せんべい以外は与えない。', hTime: 'のこり', hBus: '観光バス', hSen: 'せんべい', logT: '本日の業務日誌', retry: 'もう一回', loading: '鹿が集まってきた',
     hintPC: 'クリックでせんべいを投げる　ドラッグで追い払う', hintSP: 'タップでせんべいを投げる<br>スワイプで追い払う', road: n => `道に鹿 ${n}頭`, clear: '道が空いた', stuck: '渋滞', stall: n => `せんべい売り場<br>+4枚（${n}）`, stallOk: 'せんべい売り場<br>+4枚', buy: '+4枚', bus: '観光バスが来る', pass: '通過', fail: '飲み込まれた', empty: 'せんべいが無い',
-    lines: { clear: n => `観光バスが${n}台、無事に東大寺へ。`, eaten: '観光バスが鹿の群れに飲み込まれました。', occupied: '本日の奈良公園は鹿によって占拠されました。', mult: x => `鹿せんべいを使った結果、鹿が${x}倍になりました。` },
+    lines: { clear: n => `観光バスが${n}台、無事に東大寺へ。`, eaten: '観光バスが鹿の群れに飲み込まれました。', occupied: '本日の奈良公園は鹿によって占拠されました。', short: '業務は途中で終わりました。', mult: x => `鹿せんべいを使った結果、鹿が${x}倍になりました。` },
     rows: { buses: '通した観光バス', lured: '道からどかした鹿', used: '使ったせんべい', dense: '最大の密集', jams: '渋滞', chaos: '混乱度' }, unit: { buses: '台', lured: '頭', used: '枚', dense: '頭', jams: '回' },
     titles: { boss: '奈良公園交通整理係', ok: '鹿使い見習い', call: '鹿の群れを呼ぶ者', lure: '鹿せんべいの誘惑者', ruin: '奈良公園崩壊の原因' }, titleP: '称号', share: (b, t) => `奈良公園の鹿渋滞、観光バス${b}台を通した。称号は「${t}」` },
   en: { sub: 'Nara Park', name: 'Clear the<br>Deer Jam', k1: 'Tap', v1: 'Throw a deer cracker. Deer gather.', k2: 'Swipe', v2: 'Shoo them. Running deer drag others along.', k3: 'Goal', v3: 'Keep the road clear for tour buses. Pass 3 of 5.', start: 'Start shift', credit: '3D: Quaternius (CC0). Sounds: Wikimedia Commons etc. (CC0/PD). Nara deer are a protected species; feed them deer crackers only.', hTime: 'Time', hBus: 'Buses', hSen: 'Crackers', logT: "Today's duty log", retry: 'Again', loading: 'Deer are gathering',
     hintPC: 'Click to throw a cracker. Drag to shoo.', hintSP: 'Tap to throw a cracker<br>Swipe to shoo', road: n => `${n} deer on the road`, clear: 'Road clear', stuck: 'Jammed', stall: n => `Cracker stand<br>+4 (${n})`, stallOk: 'Cracker stand<br>+4', buy: '+4', bus: 'Bus coming', pass: 'Passed', fail: 'Swallowed', empty: 'Out of crackers',
-    lines: { clear: n => `${n} tour buses reached Todaiji safely.`, eaten: 'A tour bus was swallowed by the herd.', occupied: 'Nara Park has been occupied by deer today.', mult: x => `Thanks to your crackers, there are now ${x}x as many deer.` },
+    lines: { clear: n => `${n} tour buses reached Todaiji safely.`, eaten: 'A tour bus was swallowed by the herd.', occupied: 'Nara Park has been occupied by deer today.', short: 'The shift ended early.', mult: x => `Thanks to your crackers, there are now ${x}x as many deer.` },
     rows: { buses: 'Buses passed', lured: 'Deer moved off the road', used: 'Crackers used', dense: 'Biggest crowd', jams: 'Jams', chaos: 'Chaos' }, unit: { buses: '', lured: '', used: '', dense: '', jams: '' },
     titles: { boss: 'Nara Park Traffic Officer', ok: 'Apprentice Deer Handler', call: 'Summoner of Herds', lure: 'Cracker Temptress', ruin: 'Cause of the Nara Park Collapse' }, titleP: 'Title', share: (b, t) => `Nara Park deer jam: I got ${b} tour buses through. Title: ${t}` },
 }
@@ -100,18 +101,12 @@ const gravel = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#c9b994'; g.fil
   const T1 = im(trunk, lam(0x5a4026)), C1 = im(cone, lam(0x2f5a3a)), B1 = im(ball, lam(0x8c7a3a))
   const m4 = new THREE.Matrix4(), zero = new THREE.Matrix4().makeScale(0, 0, 0)
   pts.forEach(([x, z], i) => { const s = 0.8 + tr() * 0.7; m4.makeScale(s, s, s).setPosition(x, 0, z); T1.setMatrixAt(i, m4); const sugi = tr() < 0.55; C1.setMatrixAt(i, sugi ? m4 : zero); B1.setMatrixAt(i, sugi ? zero : m4) })
-  // 石灯籠を道ぞいに
-  const lg = new THREE.Group(); const stone = lam(0x9d978a)
-  for (let z = -26; z < 18; z += 6) for (const sx of [-1, 1]) {
-    if (sx < 0 && z > 5 && z < 15) continue
-    const g = new THREE.Group(); g.position.set(sx * (ROAD + 2.2), 0, z)
-    const a = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 0.25, 6), stone); a.position.y = 0.12; g.add(a)
-    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.9, 6), stone); b.position.y = 0.7; g.add(b)
-    const c = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.32, 0.34), stone); c.position.y = 1.3; g.add(c)
-    const d = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.34, 6), stone); d.position.y = 1.62; g.add(d)
-    lg.add(g)
-  }
-  scene.add(lg)
+  // 石灯籠を道ぞいに（1つの形にまとめて一度に描く）
+  const lanGeo = mergeGeometries([
+    new THREE.CylinderGeometry(0.3, 0.36, 0.25, 6).translate(0, 0.12, 0), new THREE.CylinderGeometry(0.11, 0.13, 0.9, 6).translate(0, 0.7, 0),
+    new THREE.BoxGeometry(0.34, 0.32, 0.34).translate(0, 1.3, 0), new THREE.ConeGeometry(0.5, 0.34, 6).translate(0, 1.62, 0)].map(g => g.toNonIndexed()))
+  const lanPts = []; for (let z = -26; z < 18; z += 6) for (const sx of [-1, 1]) { if (sx < 0 && z > 5 && z < 15) continue; lanPts.push([sx * (ROAD + 2.2), z]) }
+  const lan = new THREE.InstancedMesh(lanGeo, lam(0x9d978a), lanPts.length); lanPts.forEach(([x, z], i) => lan.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, 0, z))); scene.add(lan)
 }
 // せんべい売り場（左下）
 const STALL = { x: -6.6, z: 10 }
@@ -162,11 +157,12 @@ const TYPES = {
   timid: { sight: 4.5, walk: 0.9, run: 4.6, follow: 0.6, s: 1.1, col: [1.25, 1.18, 1.05], mass: 0.6, react: 0.5, scary: true },
   boss: { sight: 7.0, walk: 0.6, run: 1.7, follow: 0.03, s: 2.0, col: [0.62, 0.55, 0.5], mass: 4, react: 0.6, stubborn: true },
 }
+let DEER_CAP_NOW = 999
 const DEER_START = 130, DEER_CAP = 340, DUR = 90, BUS_AT = [7, 25, 43, 61, 77], BUS_PATIENCE = 14, SEN0 = 12
 
 let S = null
 function addDeer(x, z, st = 'wander') {
-  if (S.deer.length >= DEER_CAP) return null
+  if (S.deer.length >= Math.min(DEER_CAP, DEER_CAP_NOW)) return null
   const r = S.R(), type = r < 0.07 ? 'boss' : r < 0.37 ? 'glut' : r < 0.67 ? 'timid' : 'norm', K = TYPES[type]
   const d = { x, z, vx: 0, vz: 0, yaw: S.R() * 6.28, type, K, st, t: S.R() * 2, tx: x, tz: z, ph: S.R() * 8, s: K.s * (0.94 + S.R() * 0.12), target: null, byYou: false, onRoad: Math.abs(x) < ROAD, chk: S.R() * 0.3, inst: null }
   if (!S.sim) d.inst = herd.add({ x, z, y: 0, yaw: d.yaw, pose: 'idle', s: d.s, tint: 0.92 + S.R() * 0.14, color: new THREE.Color(...K.col) })
@@ -415,12 +411,14 @@ function update(dt) {
 function end() {
   if (S.over) return; S.over = true
   const mult = +(S.deer.length / DEER_START).toFixed(1)
-  const stars = clamp(Math.round(S.chaos / 60 + S.dense / 12), 1, 5)
+  // 混乱度: 走り出した鹿の延べ数・使った枚数・増えた鹿の数から。bot の分布で、読んで投げると2〜3、乱れ投げは4〜5、何もしないと1になる目盛
+  const stars = clamp(Math.round((S.chaos / 1000 + S.used / 8 + (S.deer.length - DEER_START) / 40 - 2) / 2), 1, 5)
   const ok = S.passed >= 3
   let line, title
-  if (ok) line = L[lang].lines.clear(S.passed); else if (mult >= 1.8 && S.used >= 8) line = 'mult'; else if (S.roadN >= 40) line = 'occupied'; else line = 'eaten'
+  // 終わり方ごとの一言（飲み込まれたのは、本当にバスが飲み込まれた時だけ）
+  if (ok) line = 'clear'; else if (mult >= 1.8 && S.used >= 8) line = 'mult'; else if (S.roadN >= 40) line = 'occupied'; else if (S.failed > 0) line = 'eaten'; else line = 'short'
   if (S.passed >= 4 && S.used <= 8) title = 'boss'; else if (ok) title = 'ok'; else if (S.dense >= 22) title = 'call'; else if (S.used >= 12) title = 'lure'; else title = 'ruin'
-  S.result = { passed: S.passed, failed: S.failed, lured: S.lured, used: S.used, dense: S.dense, jams: S.jams, stars, mult, line, title, ok, deer: S.deer.length }
+  S.result = { passed: S.passed, failed: S.failed, lured: S.lured, used: S.used, dense: S.dense, jams: S.jams, stars, mult, line, title, ok, deer: S.deer.length, chaosRaw: S.chaos, shoos: S.events.filter(e => e[0] === 'shoo').length }
   window.__jamResult = S.result
   if (S.sim) return
   for (const id of ['#hud', '#road', '#stallbtn']) $(id).hidden = true
@@ -432,7 +430,7 @@ function end() {
 function fillResult() {
   const r = S.result; if (!r) return
   const Lx = L[lang]
-  $('#rline').textContent = r.ok ? Lx.lines.clear(r.passed) : r.line === 'mult' ? Lx.lines.mult(r.mult) : Lx.lines[r.line]
+  $('#rline').textContent = r.line === 'clear' ? Lx.lines.clear(r.passed) : r.line === 'mult' ? Lx.lines.mult(r.mult) : Lx.lines[r.line]
   const rows = [['buses', `${r.passed} / ${BUS_AT.length}`], ['lured', r.lured], ['used', r.used], ['dense', r.dense], ['jams', r.jams], ['chaos', '<span class="meter">' + Array.from({ length: 5 }, (_, i) => `<i class="${i < r.stars ? 'on' : ''}"></i>`).join('') + '</span>']]
   $('#rdl').innerHTML = rows.map(([k, v]) => `<dt>${Lx.rows[k]}</dt><dd>${v}${k === 'chaos' || k === 'buses' ? '' : Lx.unit[k]}</dd>`).join('')
   $('#rtitle').textContent = `${Lx.titleP}「${Lx.titles[r.title]}」`
@@ -443,8 +441,22 @@ $('#share').addEventListener('click', () => { const r = S.result, url = location
 const proj = new THREE.Vector3()
 function scr(x, y, z) { proj.set(x, y, z).project(camera); const r = cv.getBoundingClientRect(); return { x: r.left + (proj.x * 0.5 + 0.5) * r.width, y: r.top + (-proj.y * 0.5 + 0.5) * r.height, ok: proj.z < 1 } }
 let lastT = performance.now()
+// 重い端末では自動で軽くする: 2秒ごとに fps を見て、40 を割れば解像度→影→鹿の上限の順に下げる
+const PERF = { n: 0, t0: performance.now(), level: 0 }
+function perfCheck(now) {
+  PERF.n++; if (now - PERF.t0 < 2000) return
+  const fps = PERF.n * 1000 / (now - PERF.t0); PERF.n = 0; PERF.t0 = now
+  if (fps >= 40 || !S || S.preview || PERF.level >= 3) return
+  PERF.level++
+  if (PERF.level === 1) { renderer.setPixelRatio(Math.min(1.25, renderer.getPixelRatio())); VW = 0 }
+  else if (PERF.level === 2) { shadowsOn = false; shadows.update([]) }
+  else DEER_CAP_NOW = 240
+  if (S && S.events) S.events.push(['perf', PERF.level, Math.round(fps)])
+}
+let shadowsOn = true
 function render() {
   fit()
+  perfCheck(performance.now())
   const now = performance.now(), rdt = Math.min(0.05, (now - lastT) / 1000); lastT = now
   if (S) {
     for (const d of S.deer) {
@@ -463,7 +475,7 @@ function render() {
     staff.mixer.update(rdt); vendor.mixer.update(rdt)
     drawUI()
   }
-  herd.update(); if (S) shadows.update(S.deer); renderer.render(scene, camera)
+  herd.update(); if (S && shadowsOn) shadows.update(S.deer); renderer.render(scene, camera)
 }
 function drawUI() {
   if (S.preview || S.over) return
@@ -542,6 +554,8 @@ function sim(mode, seed) {
 }
 window.__jam = {
   dbg, get S() { return S }, sim, throwAt, shoo, buyStall,
+  addDeer: (x, z) => S && addDeer(x, z),
+  info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, pr: renderer.getPixelRatio() }),
   autoplay: (mode = 'read', seed = 1) => { if (S) S.bot = makeBot(mode, seed) },
   endNow: () => { if (S) end() },
   world: () => S ? { t: S.t, deer: S.deer.length, road: S.roadN, left: S.left, used: S.used, passed: S.passed, failed: S.failed, over: S.over, buses: S.buses.map(b => [b.st, +b.z.toFixed(1)]) } : null,
