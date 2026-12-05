@@ -1,0 +1,6 @@
+node_modules
+.DS_Store
+shots/
+tools/out/
+PROGRESS.md
+snd/horn1.mp3
