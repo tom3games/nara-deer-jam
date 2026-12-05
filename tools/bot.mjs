@@ -10,7 +10,7 @@ for (const m of modes) {
   const rs = []
   for (let s = 1; s <= N; s++) rs.push(await p.evaluate(([m, s]) => window.__jam.sim(m, s * 101), [m, s]))
   const avg = k => +(rs.reduce((a, r) => a + r[k], 0) / N).toFixed(2)
-  console.log(m, JSON.stringify({ passed: avg('passed'), clear: rs.filter(r => r.ok).length + '/' + N, dist: rs.map(r => r.passed).sort().join(''), failed: avg('failed'), used: avg('used'), lured: avg('lured'), dense: avg('dense'), jams: avg('jams'), deer: avg('deer'), titles: rs.map(r => r.title[0]).join('') }))
+  console.log(m, JSON.stringify({ passed: avg('passed'), time: avg('time'), used: avg('used'), amb: avg('amb'), deer: avg('deer'), dist: rs.map(r => r.passed).sort((a, b) => a - b).join(','), why: rs.map(r => r.line[1]).join('') }))
 }
 if (errs.length) console.log('ERRS', errs.slice(0, 5))
 await b.close()

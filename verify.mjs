@@ -26,7 +26,7 @@ async function open(browser, w, h, touch = true) {
 }
 const fit = p => p.evaluate(() => { const H = innerHeight, W = innerWidth, de = document.documentElement, bad = []
   if (de.scrollHeight > H + 1) bad.push('scrollH ' + de.scrollHeight); if (de.scrollWidth > W + 1) bad.push('scrollW')
-  for (const el of document.querySelectorAll('button,.sign,h1,.how,.log,#road')) { if (el.closest('[hidden]') || getComputedStyle(el).display === 'none' || el.hidden) continue; const r = el.getBoundingClientRect(); if (r.width && (r.bottom > H + 1 || r.top < -1 || r.right > W + 1 || r.left < -1)) bad.push((el.id || el.className || el.tagName) + ':' + [r.left, r.top, r.right, r.bottom].map(Math.round)) }
+  for (const el of document.querySelectorAll('button,.sign,h1,.how,.log,#score')) { if (el.closest('[hidden]') || getComputedStyle(el).display === 'none' || el.hidden) continue; const r = el.getBoundingClientRect(); if (r.width && (r.bottom > H + 1 || r.top < -1 || r.right > W + 1 || r.left < -1)) bad.push((el.id || el.className || el.tagName) + ':' + [r.left, r.top, r.right, r.bottom].map(Math.round)) }
   return bad })
 async function touchTap(p, x, y) { await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await p.waitForTimeout(60); await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }) }
 async function touchSwipe(p, x, y, dx, dy) { await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); for (let i = 1; i <= 6; i++) { await p.waitForTimeout(30); await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx * i / 6, y: y + dy * i / 6 }] }) } await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }) }
@@ -55,47 +55,53 @@ for (const [w, h, touch] of [[360, 640, true], [390, 844, true], [430, 932, true
     await p.context().close(); return true
   })
 }
-await t('スマホ: 本物の指でタップすると投げる・スワイプで追い払う・無音・もう一回', async () => {
+await t('スマホ: 本物の指でタップすると道に投げる・スワイプでは投げない・無音・もう一回', async () => {
   const p = await open(cr, 390, 844)
   await p.click('#start'); await p.waitForTimeout(800)
   ex(await muteOk(p), 'muteOk false after start')
-  const pt = await p.evaluate(() => window.__jam.screenOf(-8, -4))
+  const rp = await p.evaluate(() => window.__jam.roadPoint('H1'))
+  // 投げる所の近くの芝に鹿を3頭置いておく（鹿の場所は毎回ちがうので）
+  await p.evaluate(([x, z]) => { for (const dx of [-2, 0, 2]) window.__jam.addDeer(x + dx, z - 4) }, rp)
+  const pt = await p.evaluate(([x, z]) => window.__jam.screenOf(x, z), rp)
   await touchTap(p, pt.x, pt.y); await p.waitForTimeout(1200)
   const w1 = await p.evaluate(() => window.__jam.world())
   ex(w1.used === 1, 'tap did not throw: used=' + w1.used)
-  ex(await p.evaluate(() => window.__jam.S.events.some(e => e[0] === 'throw' && Math.abs(e[2] + 8) < 1.5 && Math.abs(e[3] + 4) < 1.5)), 'thrown to wrong place')
-  const d = await p.evaluate(() => { const S = window.__jam.S; const o = S.deer.find(d => d.onRoad); return o ? window.__jam.screenOf(o.x, o.z) : null })
-  ex(d, 'no deer on road')
-  await touchSwipe(p, d.x - 40, d.y, 90, 0); await p.waitForTimeout(300)
-  ex(await p.evaluate(() => window.__jam.S.events.some(e => e[0] === 'shoo')), 'swipe did not shoo')
+  ex(await p.evaluate(([x, z]) => window.__jam.S.events.some(e => e[0] === 'throw' && Math.abs(e[2] - x) < 1.2 && Math.abs(e[3] - z) < 1.2), rp), 'thrown to wrong place')
+  await touchSwipe(p, pt.x - 80, pt.y + 100, 160, 0); await p.waitForTimeout(300)
   ex((await p.evaluate(() => window.__jam.world().used)) === 1, 'swipe threw a cracker')
+  // 投げた所に鹿が寄り、横の道の車がその手前で止まる
+  const stop = await p.evaluate(() => { const J = window.__jam; J.dbg.pause(true); J.spawnCar('H1', 'taxi', 2); for (let i = 0; i < 60 * 6; i++) J.dbg.step(1); const c = J.S.cars.find(c => c.r.id === 'H1'); J.dbg.pause(false); return c ? { v: c.v, s: +c.s.toFixed(1), st: c.st } : null })
+  ex(stop && stop.v < 0.3 && stop.s < 24, 'car did not stop for deer ' + JSON.stringify(stop))
   ex(await muteOk(p), 'muteOk false after play')
   await p.evaluate('window.__jam.endNow()'); await p.waitForSelector('#result:not([hidden])', { timeout: 8000 })
   await p.click('#retry'); await p.waitForTimeout(600)
-  ex(await p.evaluate(() => { const w = window.__jam.world(); return w && !w.over && w.t < 3 && w.used === 0 }), 'retry did not restart')
-  ex(!p.errs.length, p.errs.join(' | ')); await p.context().close(); return true
+  ex(await p.evaluate(() => { const w = window.__jam.world(); return w && !w.over && w.t < 3 && w.used === 0 && w.acc === 0 }), 'retry did not restart')
+  ex(!p.errs.length, p.errs.join(' | ')); await p.context().close(); return stop
 })
-await t('PC: クリックで投げる・ドラッグで追い払う', async () => {
+await t('PC: クリックで投げる', async () => {
   const p = await open(cr, 1280, 800, false)
   await p.click('#start'); await p.waitForTimeout(600)
-  const pt = await p.evaluate(() => window.__jam.screenOf(8, -6))
+  const pt = await p.evaluate(() => window.__jam.screenOf(...window.__jam.roadPoint('V')))
   await p.mouse.click(pt.x, pt.y); await p.waitForTimeout(1000)
   ex((await p.evaluate(() => window.__jam.world().used)) === 1, 'click did not throw')
-  const d = await p.evaluate(() => { const o = window.__jam.S.deer.find(d => d.onRoad); return window.__jam.screenOf(o.x, o.z) })
-  await p.mouse.move(d.x - 60, d.y); await p.mouse.down(); for (let i = 1; i <= 8; i++) { await p.mouse.move(d.x - 60 + i * 16, d.y); await p.waitForTimeout(20) } await p.mouse.up()
-  ex(await p.evaluate(() => window.__jam.S.events.some(e => e[0] === 'shoo')), 'drag did not shoo')
   ex(!p.errs.length, p.errs.join(' | ')); await p.context().close(); return true
 })
-await t('人の速さの bot: 読んで投げる > 乱れ投げ・何もしない（種8）', async () => {
+await t('何もしないと交差点で事故が起き、3回で終わる', async () => {
+  const p = await open(cr, 390, 844)
+  const r = await p.evaluate(() => window.__jam.sim('idle', 7))
+  ex(r.acc >= 3 && r.time < 120, JSON.stringify({ acc: r.acc, time: r.time }))
+  await p.context().close(); return { time: Math.round(r.time), passed: r.passed }
+})
+await t('人の速さの bot: 交差点を読んで置く > 適当に投げる・何もしない（種8）', async () => {
   const p = await open(cr, 390, 844)
   const r = await p.evaluate(() => { const o = {}; for (const m of ['read', 'spam', 'idle']) { let b = 0; for (let s = 1; s <= 8; s++) b += window.__jam.sim(m, s * 53).passed; o[m] = b / 8 } return o })
-  ex(r.read > r.spam + 1 && r.read > r.idle + 1, JSON.stringify(r))
+  ex(r.read > r.spam * 2 + 5 && r.read > r.idle * 2 + 5, JSON.stringify(r))
   await p.context().close(); return r
 })
 if (wk) await t('WebKit: 起動・開始・結果・無音', async () => {
   const p = await open(wk, 390, 844, false)
   await p.click('#start'); await p.waitForTimeout(1500)
-  await p.evaluate(() => window.__jam.throwAt(-8, -4)); await p.waitForTimeout(800)
+  await p.evaluate(() => window.__jam.throwAt(...window.__jam.roadPoint('H1'))); await p.waitForTimeout(800)
   ex(await muteOk(p), 'muteOk false (webkit)')
   await p.evaluate('window.__jam.endNow()'); await p.waitForSelector('#result:not([hidden])', { timeout: 10000 })
   ex(!p.errs.length, p.errs.join(' | ')); await p.context().close(); return true

@@ -3,16 +3,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<title>鹿渋滞を解消しろ（試作）</title>
-<meta property="og:title" content="奈良公園の鹿渋滞を解消しろ">
-<meta property="og:description" content="係員になって、鹿せんべいと身ぶりで鹿を動かし、観光バスの通る道を空ける。投げるほど鹿が増える。">
+<title>鹿で交通整理</title>
+<meta property="og:title" content="奈良公園の鹿で交通整理">
+<meta property="og:description" content="信号の壊れた奈良公園の交差点。せんべいで鹿を道に置いて車を止め、車同士をぶつけない。事故3回で終わり。">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://tom3games.github.io/nara-deer-jam/">
 <meta property="og:image" content="https://tom3games.github.io/nara-deer-jam/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="奈良公園の鹿渋滞を解消しろ">
+<meta name="twitter:title" content="奈良公園の鹿で交通整理">
 <meta name="twitter:image" content="https://tom3games.github.io/nara-deer-jam/og.png">
 <style>
 :root{--ink:#2b2118;--board:#4a3424;--board2:#5b4230;--cream:#f4e7c6;--sen:#d9b36a;--red:#b3392b}
@@ -26,28 +26,22 @@ html,body{margin:0;height:100%;overflow:hidden;background:#b9c48a;touch-action:m
 .hud{position:fixed;left:0;right:0;top:0;z-index:4;pointer-events:none;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:max(10px,env(safe-area-inset-top)) 10px 0}
 .hud .sign{padding:6px 10px 7px;font-weight:700;font-size:12px;letter-spacing:.08em;line-height:1.1;text-align:center}
 .hud .sign b{display:block;font-size:24px;letter-spacing:0;margin-top:2px}
-#buses{display:flex;gap:4px;justify-content:center;margin-top:5px}
-#buses i{display:block;width:16px;height:10px;border-radius:2px;background:#ffffff22;box-shadow:inset 0 0 0 1px #f4e7c655}
-#buses i.ok{background:#e8d9a8}#buses i.ng{background:var(--red)}
-#senbei{display:flex;flex-wrap:wrap;gap:3px;max-width:118px;justify-content:center;margin-top:5px}
-#senbei i{display:block;width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f0d38c,#b98b3f)}
+#acc{display:flex;gap:4px;justify-content:center;margin-top:5px}
+#acc i{display:block;width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 2px #f4e7c666}
+#acc i.on{background:#c8342a;box-shadow:inset 0 0 0 2px #ffb09a}
+#senbei{display:flex;gap:3px;justify-content:center;margin-top:5px}
+#senbei i{display:block;width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f0d38c,#b98b3f)}
 #senbei i.x{background:#ffffff22}
-#road{position:fixed;z-index:4;pointer-events:none;left:50%;top:calc(max(10px,env(safe-area-inset-top)) + 66px);transform:translateX(-50%);font:700 12px/1 sans-serif;color:#fff;background:#b3392bdd;padding:4px 7px;border-radius:3px;white-space:nowrap}
-#road.ok{background:#2e6b4fdd}
-.bbar{position:fixed;z-index:4;pointer-events:none;transform:translate(-50%,-100%);width:56px;height:7px;background:#0006;border-radius:3px;overflow:hidden}
-.bbar b{display:block;height:100%;background:#f0c050}
-.bbar.low b{background:#e04030}
-#msg{position:fixed;z-index:6;left:0;right:0;top:24%;text-align:center;font-weight:900;font-size:clamp(22px,6.4vw,34px);letter-spacing:.1em;color:#fff8e6;text-shadow:0 2px 0 #4a3424,0 0 14px #000a;pointer-events:none;opacity:0;transition:opacity .2s;padding:0 12px}
-#msg.on{opacity:1}
-#msg small{display:block;font-size:.5em;letter-spacing:.06em;margin-top:6px}
+#score{text-align:center;color:#fff8e6;text-shadow:0 3px 0 #3b2810,0 0 16px #0009;line-height:1}
+#score b{display:block;font-size:60px;letter-spacing:-.02em}
+#score span{font-size:13px;letter-spacing:.16em;font-weight:700}
+.hud .sign.small{background:#1e1810a6;box-shadow:none;border-radius:6px;padding:5px 9px 6px;font-size:11px}
 #hint{position:fixed;z-index:6;left:0;right:0;bottom:calc(max(18px,env(safe-area-inset-bottom)) + var(--inapp-bot,0px));text-align:center;font-weight:700;font-size:15px;color:#fff8e6;text-shadow:0 1px 5px #000c;pointer-events:none;line-height:1.6}
-#stallbtn{position:fixed;z-index:5;transform:translate(-50%,-100%);appearance:none;border:0;font:700 12px/1.2 sans-serif;color:var(--cream);padding:6px 8px;border-radius:3px;background:linear-gradient(var(--board2),var(--board));box-shadow:0 3px 0 #2a1c12}
-#stallbtn:disabled{opacity:.5}
-.screen{position:fixed;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:max(22px,env(safe-area-inset-top)) 20px calc(max(20px,env(safe-area-inset-bottom)) + var(--inapp-bot,0px));text-align:center;background:linear-gradient(#1a140c22,#1a140c99 50%,#1a140cdd)}
+.screen{position:fixed;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:max(22px,env(safe-area-inset-top)) 20px calc(max(20px,env(safe-area-inset-bottom)) + var(--inapp-bot,0px));text-align:center;background:linear-gradient(#1a140c88,#1a140c99 50%,#1a140cdd)}
 .top{margin-top:4svh;width:100%;max-width:440px}
 h1{margin:0;font-size:clamp(34px,10vw,54px);line-height:1.15;letter-spacing:.06em;font-weight:900;color:#fff8e6;text-shadow:0 2px 0 #4a3424,0 0 18px #2a1c1288}
 h1 small{display:block;font-size:.36em;letter-spacing:.24em;margin-bottom:.4em;color:#f0dca6}
-.how{margin:16px auto 0;display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center;text-align:left;font-size:14px;line-height:1.5;color:#fff8e6;text-shadow:0 1px 4px #000c;max-width:21em}
+.how{background:#1a140cb8;padding:12px 14px;border-radius:8px;margin:16px auto 0;display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center;text-align:left;font-size:14px;line-height:1.5;color:#fff8e6;text-shadow:0 1px 4px #000c;max-width:21em}
 .how b{font-size:12px;letter-spacing:.06em;padding:4px 8px;text-align:center;min-width:4.6em}
 .bottom{width:100%;display:flex;flex-direction:column;align-items:center;gap:10px}
 .sen{appearance:none;border:0;cursor:pointer;font:inherit;font-weight:900;font-size:22px;letter-spacing:.14em;color:#4a3210;min-width:min(76vw,300px);padding:16px 26px;border-radius:44px/36px;background:radial-gradient(circle at 35% 30%,#f0d38c,#d9b36a 62%,#c39a4d);box-shadow:0 5px 0 #8b6428,0 9px 16px #0005}
@@ -78,22 +72,18 @@ h1 small{display:block;font-size:.36em;letter-spacing:.24em;margin-bottom:.4em;c
 <main id="app">
 <canvas id="cv"></canvas>
 <div class="hud" id="hud" hidden>
- <div class="sign"><span data-t="hTime">のこり</span><b id="hTime">90</b></div>
- <div class="sign"><span data-t="hBus">観光バス</span><div id="buses"></div></div>
- <div class="sign"><span data-t="hSen">せんべい</span><div id="senbei"></div></div>
+ <div class="sign small"><span data-t="hAcc">事故</span><div id="acc"></div></div>
+ <div id="score"><b id="hScore">0</b><span data-t="hScore">台 通した</span></div>
+ <div class="sign small"><span data-t="hSen">せんべい</span><div id="senbei"></div></div>
 </div>
-<div id="road" hidden></div>
-<div id="bars"></div>
-<button id="stallbtn" hidden></button>
-<div id="msg"></div>
 <div id="hint" hidden></div>
 <div class="topbtn" id="topbtn"><button id="lang" aria-label="language">EN</button><button id="mute" aria-label="sound"><svg viewBox="0 0 24 24" fill="none" stroke="#fff8e6" stroke-width="2"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#fff8e6"/><path id="mutewave" d="M16 8c2 2 2 6 0 8M19 5c4 4 4 10 0 14"/></svg></button></div>
 <section id="title" class="screen">
- <div class="top"><h1><small data-t="sub">奈良公園</small><span data-t="name">鹿渋滞を<br>解消しろ</span></h1>
+ <div class="top"><h1><small data-t="sub">奈良公園</small><span data-t="name">鹿で<br>交通整理</span></h1>
  <div class="how">
-  <b class="sign" data-t="k1">タップ</b><span data-t="v1">せんべいを投げる。鹿が集まる</span>
-  <b class="sign" data-t="k2">スワイプ</b><span data-t="v2">追い払う。走った鹿にほかの鹿がつられる</span>
-  <b class="sign" data-t="k3">目的</b><span data-t="v3">観光バスが通る道を空ける。5台中3台を通せばクリア</span>
+  <b class="sign" data-t="k1">タップ</b><span data-t="v1">せんべいを投げる。鹿が寄ってきて、しばらく道に居座る</span>
+  <b class="sign" data-t="k2">車</b><span data-t="v2">鹿がいると必ず止まる。信号は壊れている</span>
+  <b class="sign" data-t="k3">目的</b><span data-t="v3">交差点で車同士をぶつけない。事故3回で終わり</span>
  </div></div>
  <div class="bottom"><button class="sen" id="start" data-t="start">業務開始</button><p class="credit" data-t="credit">鹿・人の3D: Quaternius（CC0）。音: Wikimedia Commons ほか（CC0・PD）。奈良の鹿は国の天然記念物。鹿せんべい以外は与えない。</p></div>
 </section>
@@ -110,5 +100,5 @@ setTimeout(function(){if(window.__jamReady)return;var d=document.createElement('
 </script>
 <script src="js/sfx.js?v=1"></script>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
-<script type="module" src="js/game.js?v=2"></script>
+<script type="module" src="js/game.js?v=4"></script>
 </body></html>
