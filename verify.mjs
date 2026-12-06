@@ -35,12 +35,12 @@ const muteOk = p => p.evaluate(() => window.__muteOk ? window.__muteOk() : false
 const cr = await chromium.launch({ ...MUTE_LAUNCH, args: [...MUTE_LAUNCH.args, ...GL] })
 let wk = null; try { wk = await webkit.launch() } catch (e) { results.push('note webkit ' + e.message.split('\n')[0]) }
 
-await t('静的: 後読み正規表現・絵文字・合成音が無い・noindex・拡大止め', () => {
+await t('静的: 後読み正規表現・絵文字・合成音が無い・横丁の canonical・拡大止め', () => {
   const walk = d => readdirSync(d).flatMap(f => { const p = d + '/' + f; if (/node_modules|\/lib$|shots|\.git/.test(p)) return []; return statSync(p).isDirectory() ? walk(p) : [p] })
   const files = walk(ROOT).filter(f => /\.(js|html)$/.test(f))
   const bad = []
   for (const f of files) { const s = readFileSync(f, 'utf8'); if (/\(\?<[=!]/.test(s)) bad.push(f + ' lookbehind'); if (/createOscillator/.test(s)) bad.push(f + ' oscillator'); if (/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(s)) bad.push(f + ' emoji') }
-  const idx = readFileSync(ROOT + '/index.html', 'utf8'); ex(/noindex/.test(idx), 'noindex'); ex(/user-scalable=no/.test(idx), 'scale')
+  const idx = readFileSync(ROOT + '/index.html', 'utf8'); ex(!/noindex/.test(idx) && /tom3games.com\/play\/nara-deer-jam/.test(idx), 'noindex を外し横丁の canonical'); ex(/user-scalable=no/.test(idx), 'scale')
   ex(!bad.length, bad.join(', ')); return files.length
 })
 for (const [w, h, touch] of [[360, 640, true], [390, 844, true], [430, 932, true], [1280, 800, false]]) {
@@ -74,7 +74,7 @@ await t('スマホ: 本物の指でタップすると道に投げる・スワイ
   ex(stop && stop.v < 0.3 && stop.s < 24, 'car did not stop for deer ' + JSON.stringify(stop))
   ex(await muteOk(p), 'muteOk false after play')
   await p.evaluate('window.__jam.endNow()'); await p.waitForSelector('#result:not([hidden])', { timeout: 8000 })
-  await p.click('#retry'); await p.waitForTimeout(600)
+  await p.click('#bAgain'); await p.waitForTimeout(600)
   ex(await p.evaluate(() => { const w = window.__jam.world(); return w && !w.over && w.t < 3 && w.used === 0 && w.acc === 0 }), 'retry did not restart')
   ex(!p.errs.length, p.errs.join(' | ')); await p.context().close(); return stop
 })

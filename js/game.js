@@ -526,7 +526,7 @@ const dbg = (() => {
   requestAnimationFrame(f); return o
 })()
 $('#start').addEventListener('click', () => start())
-$('#retry').addEventListener('click', () => { Snd.init(); start() })
+$('#bAgain').addEventListener('click', () => { Snd.init(); start() })
 start(3, { preview: true }); show('title'); $('#load').hidden = true
 
 // ---- 人の速さの bot（検査用） ----
